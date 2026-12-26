@@ -10,10 +10,10 @@
   const S = window.JunqiStorage;
   const A = window.JunqiAudio;
 
-  const W = 680, H = 1500;
-  const OX = 100, OY = 100;
-  const GAP = 120;
-  const PIECE_R = 46;
+  const W = 720, H = 1580;
+  const OX = 108, OY = 100;
+  const GAP = 126;
+  const PW = 100, PH = 112; // 长方形棋子牌面宽/高
   const DUR = { easy: 100, normal: 250, hard: 600, master: 1200 };
   const DIFF_NAME = { easy: '入门', normal: '普通', hard: '困难', master: '大师' };
   const SETUP_ORDER = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2];
@@ -469,20 +469,26 @@
     ctx.clearRect(0, 0, W, H);
 
     // 米白宣纸底（真实棋盘色 #f5f0e2）
-    const ground = dark ? '#26221e' : '#f5f0e2';
-    ctx.fillStyle = ground;
+    const ground = dark ? '#3a4030' : '#b8b286';
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    if (dark) { bgGrad.addColorStop(0, '#464d39'); bgGrad.addColorStop(1, '#313628'); }
+    else { bgGrad.addColorStop(0, '#aeb68c'); bgGrad.addColorStop(1, '#b8b286'); }
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalAlpha = dark ? .05 : .07;
+    for (let y = 0; y < H; y += 34) { ctx.fillStyle = '#3e4427'; ctx.fillRect(0, y + 32, W, 2); }
+    ctx.restore();
 
     // 外框：双线深棕边
     ctx.strokeStyle = dark ? '#8a6a4a' : '#695238';
     ctx.lineWidth = 3;
-    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.strokeRect(24, 24, W - 48, H - 48);
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeRect(32, 32, W - 64, H - 64);
 
     // 铁路双线（真实棋盘：外纵线 + 横线 + 中线短段）
     const railDark = dark ? '#c98a5b' : '#8c5a34';
-    const railFill = dark ? '#26221e' : '#f5f0e2';
+    const railFill = dark ? '#3a4030' : '#b8b286';
     function railLine(r1, c1, r2, c2) {
       ctx.lineCap = 'round';
       ctx.strokeStyle = railDark; ctx.lineWidth = 9;
@@ -514,15 +520,15 @@
     // 前线分隔带 + "前 线" 大字
     const midY = (py(5) + py(6)) / 2;
     ctx.fillStyle = ground;
-    ctx.fillRect(34, midY - 30, W - 68, 60);
+    ctx.fillRect(36, midY - 32, W - 72, 64);
     ctx.strokeStyle = dark ? 'rgba(190,160,130,.4)' : 'rgba(105,82,56,.35)';
     ctx.lineWidth = 1;
     ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.moveTo(38, midY - 30); ctx.lineTo(W - 38, midY - 30); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(38, midY + 30); ctx.lineTo(W - 38, midY + 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, midY - 32); ctx.lineTo(W - 40, midY - 32); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, midY + 32); ctx.lineTo(W - 40, midY + 32); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = dark ? '#bfa588' : '#7a5f41';
-    ctx.font = 'bold 26px "KaiTi", "STKaiti", serif';
+    ctx.font = 'bold 28px "KaiTi", "STKaiti", serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('前    线', W / 2, midY);
 
@@ -532,15 +538,15 @@
       if (R.isInCamp(r, c)) {
         // 行营：浅米色圆形 + 放射纹
         ctx.save();
-        ctx.beginPath(); ctx.arc(x, y, 44, 0, Math.PI * 2);
-        ctx.fillStyle = dark ? '#3b342c' : '#f0e4cf'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 46, 0, Math.PI * 2);
+        ctx.fillStyle = dark ? '#4a4f3b' : '#e6e3bd'; ctx.fill();
         ctx.strokeStyle = dark ? '#a87c55' : '#a88255'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.strokeStyle = dark ? 'rgba(180,130,85,.4)' : 'rgba(150,115,75,.35)';
         ctx.lineWidth = 1;
         for (let k = 0; k < 8; k++) {
           const ang = k * Math.PI / 4;
           ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16);
-          ctx.lineTo(x + Math.cos(ang) * 41, y + Math.sin(ang) * 41); ctx.stroke();
+          ctx.lineTo(x + Math.cos(ang) * 43, y + Math.sin(ang) * 43); ctx.stroke();
         }
         ctx.restore();
       } else if (R.isHQ(r, c, 'r') || R.isHQ(r, c, 'b')) {
@@ -548,11 +554,11 @@
         ctx.save();
         ctx.fillStyle = dark ? '#4a3628' : '#deb887';
         ctx.strokeStyle = dark ? '#c98a5b' : '#8c5a34'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(x - 44, y - 44, 88, 88, 10); ctx.fill(); ctx.stroke();
-        ctx.strokeRect(x - 38, y - 38, 76, 76);
+        ctx.beginPath(); ctx.roundRect(x - 48, y - 50, 96, 100, 10); ctx.fill(); ctx.stroke();
+        ctx.strokeRect(x - 41, y - 43, 82, 86);
         ctx.fillStyle = dark ? '#e8c8a8' : '#7a4f2c';
         ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('大本营', x, y + 32);
+        ctx.fillText('大本营', x, y + 38);
         ctx.restore();
       } else {
         // 普通兵站：圆角矩形，上/下半场按真实配色交替
@@ -562,7 +568,7 @@
           ? (isTop ? '#4a3a2d' : '#5a4230')
           : (isTop ? '#deb887' : '#c56a32');
         ctx.strokeStyle = dark ? '#8a6a4a' : '#8c5a34'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.roundRect(x - 38, y - 38, 76, 76, 12); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(x - 42, y - 46, 84, 92, 10); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
@@ -573,7 +579,7 @@
       ctx.save();
       ctx.strokeStyle = 'rgba(18,134,101,.85)'; ctx.lineWidth = 2.5;
       for (const i of R.setupCells(setupSide)) {
-        ctx.strokeRect(px(i % 5) - 46, py(Math.floor(i / 5)) - 46, 92, 92);
+        ctx.strokeRect(px(i % 5) - 50, py(Math.floor(i / 5)) - 52, 100, 104);
       }
       ctx.restore();
     }
@@ -582,24 +588,24 @@
     if (state.lastMove && state.phase !== 'setup') {
       ctx.save();
       ctx.strokeStyle = 'rgba(232,93,19,.85)'; ctx.lineWidth = 3;
-      ctx.strokeRect(px(state.lastMove.from % 5) - 48, py(Math.floor(state.lastMove.from / 5)) - 48, 96, 96);
+      ctx.strokeRect(px(state.lastMove.from % 5) - 53, py(Math.floor(state.lastMove.from / 5)) - 56, 106, 112);
       if (state.lastMove.to !== state.lastMove.from)
-        ctx.strokeRect(px(state.lastMove.to % 5) - 48, py(Math.floor(state.lastMove.to / 5)) - 48, 96, 96);
+        ctx.strokeRect(px(state.lastMove.to % 5) - 53, py(Math.floor(state.lastMove.to / 5)) - 56, 106, 112);
       ctx.restore();
     }
     if (state.selected != null) {
       ctx.save();
       ctx.strokeStyle = '#e85d13'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(px(state.selected % 5), py(Math.floor(state.selected / 5)), 51, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeRect(px(state.selected % 5) - 56, py(Math.floor(state.selected / 5)) - 60, 112, 120);
       for (const to of state.legalTargets) {
         ctx.fillStyle = state.board[to] ? 'rgba(207,63,50,.7)' : 'rgba(18,134,101,.7)';
-        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? 49 : 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? 54 : 13, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
     if (state.hint != null) {
       ctx.save(); ctx.strokeStyle = '#128665'; ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.arc(px(state.hint % 5), py(Math.floor(state.hint / 5)), 52, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(px(state.hint % 5) - 56, py(Math.floor(state.hint / 5)) - 60, 112, 120);
       ctx.restore();
     }
 
@@ -616,20 +622,33 @@
   function drawPiece(x, y, piece, showReal) {
     const red = piece.side === 'r';
     ctx.save();
-    ctx.shadowColor = 'rgba(40,25,10,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
-    const g = ctx.createRadialGradient(x - 10, y - 12, 5, x, y, PIECE_R);
-    if (!showReal) { g.addColorStop(0, '#7a6b5a'); g.addColorStop(1, '#483c30'); }
-    else if (red) { g.addColorStop(0, '#f0654a'); g.addColorStop(1, '#bd3220'); }
-    else { g.addColorStop(0, '#55524d'); g.addColorStop(1, '#22201d'); }
-    ctx.beginPath(); ctx.arc(x, y, PIECE_R, 0, Math.PI * 2);
+    ctx.shadowColor = 'rgba(40,25,10,.38)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    const g = ctx.createLinearGradient(x - PW / 2, y - PH / 2, x + PW / 2, y + PH / 2);
+    if (!showReal) {
+      g.addColorStop(0, '#8e8478'); g.addColorStop(0.62, '#6a6157'); g.addColorStop(1, '#4d453d');
+    } else if (red) {
+      // 参考站红方木牌：#f3d6ad -> #d89b69 -> #a76545，深红字
+      g.addColorStop(0, '#f3d6ad'); g.addColorStop(0.62, '#d89b69'); g.addColorStop(1, '#a76545');
+    } else {
+      // 参考站黑方蓝灰牌：#537c84 -> #284f5c -> #173944，浅色字
+      g.addColorStop(0, '#537c84'); g.addColorStop(0.58, '#284f5c'); g.addColorStop(1, '#173944');
+    }
+    ctx.beginPath(); ctx.roundRect(x - PW / 2, y - PH / 2, PW, PH, 5);
     ctx.fillStyle = g; ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = !showReal ? '#3a3026' : (red ? '#8f2214' : '#111');
-    ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, PIECE_R - 5, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.font = showReal ? 'bold 28px "Microsoft YaHei", sans-serif' : 'bold 30px serif';
+    ctx.strokeStyle = !showReal ? '#3a3026' : (red ? '#8f4f2e' : '#122e38');
+    ctx.lineWidth = 1.5; ctx.stroke();
+    // 内高光 + 底部立体边
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
+    ctx.strokeRect(x - PW / 2 + 3, y - PH / 2 + 3, PW - 6, PH - 6);
+    ctx.fillStyle = 'rgba(0,0,0,.10)';
+    ctx.fillRect(x - PW / 2 + 3, y + PH / 2 - 6, PW - 6, 3);
+    if (!showReal) {
+      ctx.strokeStyle = 'rgba(255,248,230,.35)'; ctx.lineWidth = 1;
+      ctx.strokeRect(x - PW / 2 + 6, y - PH / 2 + 6, PW - 12, PH - 12);
+    }
+    ctx.fillStyle = !showReal ? '#f5e6c8' : (red ? '#8f2f29' : '#dce7e7');
+    ctx.font = showReal ? '800 32px "KaiTi", "STKaiti", "KaiTi SC", "Microsoft YaHei", serif' : 'bold 30px serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(showReal ? piece.label : '★', x, y + 1);
     ctx.restore();
