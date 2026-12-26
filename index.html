@@ -62,7 +62,7 @@
         </div>
 
         <div id="boardWrap" class="board-wrap">
-          <canvas id="boardCanvas" width="500" height="1140" aria-label="军棋棋盘"></canvas>
+          <canvas id="boardCanvas" width="680" height="1500" aria-label="军棋棋盘"></canvas>
           <div id="resultOverlay" class="result-overlay" hidden>
             <div class="result-card">
               <div id="resultIcon" class="result-icon">🎉</div>
@@ -100,6 +100,12 @@
             <select id="modeSelect" class="select">
               <option value="setup">布阵暗战</option>
               <option value="flip">翻棋</option>
+            </select>
+          </label>
+          <label class="field" id="playModeField">对局模式
+            <select id="playModeSelect" class="select">
+              <option value="pve">人机对战</option>
+              <option value="pvp">本机双人</option>
             </select>
           </label>
           <label class="field" id="difficultyField">AI 难度
