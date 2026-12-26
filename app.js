@@ -10,10 +10,10 @@
   const S = window.JunqiStorage;
   const A = window.JunqiAudio;
 
-  const W = 500, H = 1140;
-  const OX = 64, OY = 64;
-  const GAP = 92;
-  const PIECE_R = 34;
+  const W = 680, H = 1500;
+  const OX = 100, OY = 100;
+  const GAP = 120;
+  const PIECE_R = 46;
   const DUR = { easy: 100, normal: 250, hard: 600, master: 1200 };
   const DIFF_NAME = { easy: '入门', normal: '普通', hard: '困难', master: '大师' };
   const SETUP_ORDER = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2];
@@ -128,7 +128,7 @@
   }
   function scheduleAI() {
     if (state.result || (state.phase !== 'playing' && state.phase !== 'flip')) return;
-    if (state.settings.mode !== 'pve' || state.side !== opponent(state.settings.humanColor)) return;
+    if (state.settings.playMode !== 'pve' || state.side !== opponent(state.settings.humanColor)) return;
     resetWorker();
     const id = state.requestId;
     state.aiThinking = true;
@@ -163,7 +163,8 @@
     state.selected = null; state.legalTargets = []; state.hint = null; state.lastMove = null;
     state.replayIndex = 0;
 
-    if (state.settings.mode === 'pve') {
+    if (state.settings.playMode === 'pve') {
+      state.settings.humanColor = state.settings.humanColor || state.settings.color || 'r';
       if (state.settings.color === 'rotate') {
         state.settings.humanColor = state.rotateNext;
         state.rotateNext = opponent(state.rotateNext);
@@ -174,10 +175,10 @@
       state.side = 'r';
       state.phase = 'setup';
       // 玩家棋子待放置，AI 自动布阵
-      const aiSide = state.settings.mode === 'pve' ? opponent(state.settings.humanColor) : 'b';
+      const aiSide = state.settings.playMode === 'pve' ? opponent(state.settings.humanColor) : 'b';
       const aiSetup = AI.setup(aiSide, 'balanced');
       for (let i = 0; i < 60; i++) if (aiSetup[i]) state.board[i] = aiSetup[i];
-      state.setupPieces = R.PIECE_COUNTS ? buildPiecePool(state.settings.mode === 'pve' ? state.settings.humanColor : 'r') : [];
+      state.setupPieces = R.PIECE_COUNTS ? buildPiecePool(state.settings.playMode === 'pve' ? state.settings.humanColor : 'r') : [];
       state.selectedRank = state.setupPieces[0]?.rank ?? 9;
       $('setupBar').hidden = false;
       renderSetupPieces();
@@ -243,29 +244,36 @@
     renderSetupPieces();
     draw();
   });
-  $('randomSetupBtn').addEventListener('click', () => {
-    const side = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
-    const arr = R.randomSetup(side, 'balanced');
-    state.board = arr.map((p) => p ? { ...p } : null);
+  function applySetupArray(arr, side) {
+    // 只清除己方旧棋子，保留对方已布好的 25 子
+    for (let i = 0; i < 60; i++) if (state.board[i] && state.board[i].side === side) state.board[i] = null;
+    for (let i = 0; i < 60; i++) if (arr[i]) state.board[i] = { ...arr[i] };
     state.setupPieces = [];
     renderSetupPieces(); draw();
+  }
+  $('randomSetupBtn').addEventListener('click', () => {
+    const side = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
+    applySetupArray(R.randomSetup(side, 'balanced'), side);
     toast('已生成随机合法布阵');
   });
   $('presetSelect').addEventListener('change', (e) => {
     const preset = e.target.value;
     if (!preset) return;
-    const side = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
-    const arr = R.randomSetup(side, preset);
-    state.board = arr.map((p) => p ? { ...p } : null);
-    state.setupPieces = [];
-    renderSetupPieces(); draw();
+    const side = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
+    applySetupArray(R.randomSetup(side, preset), side);
     toast(`已应用「${{ balanced: '均衡', attack: '进攻', defense: '防守' }[preset]}」阵型`);
     e.target.value = '';
   });
   $('startBattleBtn').addEventListener('click', () => {
-    const side = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
+    const side = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
     const chk = R.validateSetup(state.board, side);
     if (!chk.ok) { toast('布阵不合法：' + chk.errors[0]); return; }
+    const enemy = opponent(side);
+    const enemyChk = R.validateSetup(state.board, enemy);
+    if (!enemyChk.ok) {
+      const enemySetup = AI.setup(enemy, 'balanced');
+      for (let i = 0; i < 60; i++) if (enemySetup[i]) state.board[i] = { ...enemySetup[i] };
+    }
     const limit = Number(state.settings.clock) || 0;
     state.clock = { enabled: limit > 0, limitMs: limit, remain: { r: limit, b: limit }, lastTickAt: Date.now() };
     if (state.clock.enabled) startClock();
@@ -311,7 +319,7 @@
           state.moves.push({ from, to, mover, outcome: 'flag', battle, ts: Date.now(), before, after: cloneBoard(state.board) });
           state.lastMove = { from, to, mover };
           A.play('flag');
-          addLog(`${sideName(mover)} ${attackerVisible ? attacker.label : '我方/公开子'} 扛走军旗！`, mover === (state.settings.mode === 'pve' ? state.settings.humanColor : 'r') ? 'win' : 'lose');
+          addLog(`${sideName(mover)} ${attackerVisible ? attacker.label : '我方/公开子'} 扛走军旗！`, mover === (state.settings.playMode === 'pve' ? state.settings.humanColor : 'r') ? 'win' : 'lose');
           finishGame({ winner: mover, reason: 'flag' });
           return true;
         }
@@ -342,9 +350,9 @@
       before, after: cloneBoard(state.board) };
     state.moves.push(mv);
     state.lastMove = { from, to, mover };
-    const mySide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
-    const atkName = attackerVisible || mover === mySide ? attacker.label : '我方棋子';
-    const defName = defenderVisible || defender?.side === mySide ? defender.label : '敌方棋子';
+    const mySide = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
+    const atkName = attackerVisible || mover === mySide ? attacker.label : '敌军';
+    const defName = defenderVisible || defender?.side === mySide ? defender.label : '敌军';
     let cls = 'draw', desc = '';
     if (!defender) { desc = `${sideName(mover)} ${atkName} 移动`; cls = 'draw'; }
     else if (outcome === 'attacker_wins') { desc = `${sideName(mover)} ${atkName} 消灭 ${defName}`; cls = mover === mySide ? 'win' : 'lose'; }
@@ -364,8 +372,11 @@
   }
 
   state.isRevealed = (idx, sideOfPiece) => {
-    const mySide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
-    return sideOfPiece === mySide || state.exposed.has(idx) || state.phase === 'replay' || !!state.result || state.settings.mode === 'pvp' || state.board[idx]?.flipped === true;
+    const viewer = state.settings.playMode === 'pve' ? state.settings.humanColor : state.side;
+    if (state.phase === 'replay' || !!state.result || state.settings.variant === 'flip') {
+      return sideOfPiece === viewer || state.exposed.has(idx) || state.board[idx]?.flipped === true;
+    }
+    return sideOfPiece === viewer || state.exposed.has(idx);
   };
 
   function doFlip(idx, flipper) {
@@ -391,14 +402,14 @@
     stopClock(); resetWorker();
     state.phase = 'over'; state.result = res;
     S.clearResume();
-    const mySide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
+    const mySide = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
     const outcome = res.winner === 'draw' ? 'draw' : (res.winner === mySide ? 'win' : 'lose');
-    if (state.settings.mode === 'pve') S.recordResult({ mode: 'pve', difficulty: state.settings.difficulty, outcome });
+    if (state.settings.playMode === 'pve') S.recordResult({ mode: 'pve', difficulty: state.settings.difficulty, outcome });
     A.play(outcome === 'win' ? 'win' : outcome === 'lose' ? 'lose' : 'place');
     const reasonText = { flag: '扛走军旗', no_moves: '无合法行动', resign: '认输', timeout: '超时判负', draw: '和棋' }[res.reason] || '对局结束';
-    $('resultIcon').textContent = res.winner === 'draw' ? '🤝' : (outcome === 'win' || state.settings.mode === 'pvp' ? '🎉' : '😔');
+    $('resultIcon').textContent = res.winner === 'draw' ? '🤝' : (outcome === 'win' || state.settings.playMode === 'pvp' ? '🎉' : '😔');
     $('resultTitle').textContent = res.winner === 'draw' ? '和棋' :
-      (state.settings.mode === 'pvp' ? `${sideName(res.winner)}获胜` : (outcome === 'win' ? '你赢了！' : 'AI 获胜'));
+      (state.settings.playMode === 'pvp' ? `${sideName(res.winner)}获胜` : (outcome === 'win' ? '你赢了！' : 'AI 获胜'));
     $('resultDesc').textContent = `${reasonText} · 共 ${state.moves.length} 步`;
     $('resultOverlay').hidden = false;
     updateUI(); renderLog(); draw(); renderStats();
@@ -465,18 +476,18 @@
     // 外框：双线深棕边
     ctx.strokeStyle = dark ? '#8a6a4a' : '#695238';
     ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, W - 32, H - 32);
+    ctx.strokeRect(20, 20, W - 40, H - 40);
     ctx.lineWidth = 1;
-    ctx.strokeRect(22, 22, W - 44, H - 44);
+    ctx.strokeRect(28, 28, W - 56, H - 56);
 
     // 铁路双线（真实棋盘：外纵线 + 横线 + 中线短段）
     const railDark = dark ? '#c98a5b' : '#8c5a34';
     const railFill = dark ? '#26221e' : '#f5f0e2';
     function railLine(r1, c1, r2, c2) {
       ctx.lineCap = 'round';
-      ctx.strokeStyle = railDark; ctx.lineWidth = 7;
+      ctx.strokeStyle = railDark; ctx.lineWidth = 9;
       ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
-      ctx.strokeStyle = railFill; ctx.lineWidth = 3;
+      ctx.strokeStyle = railFill; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
     }
     railLine(0, 0, 11, 0); railLine(0, 4, 11, 4);
@@ -503,15 +514,15 @@
     // 前线分隔带 + "前 线" 大字
     const midY = (py(5) + py(6)) / 2;
     ctx.fillStyle = ground;
-    ctx.fillRect(26, midY - 24, W - 52, 48);
+    ctx.fillRect(34, midY - 30, W - 68, 60);
     ctx.strokeStyle = dark ? 'rgba(190,160,130,.4)' : 'rgba(105,82,56,.35)';
     ctx.lineWidth = 1;
     ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.moveTo(30, midY - 24); ctx.lineTo(W - 30, midY - 24); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(30, midY + 24); ctx.lineTo(W - 30, midY + 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(38, midY - 30); ctx.lineTo(W - 38, midY - 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(38, midY + 30); ctx.lineTo(W - 38, midY + 30); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = dark ? '#bfa588' : '#7a5f41';
-    ctx.font = 'bold 20px "KaiTi", "STKaiti", serif';
+    ctx.font = 'bold 26px "KaiTi", "STKaiti", serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('前    线', W / 2, midY);
 
@@ -521,15 +532,15 @@
       if (R.isInCamp(r, c)) {
         // 行营：浅米色圆形 + 放射纹
         ctx.save();
-        ctx.beginPath(); ctx.arc(x, y, 33, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(x, y, 44, 0, Math.PI * 2);
         ctx.fillStyle = dark ? '#3b342c' : '#f0e4cf'; ctx.fill();
         ctx.strokeStyle = dark ? '#a87c55' : '#a88255'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.strokeStyle = dark ? 'rgba(180,130,85,.4)' : 'rgba(150,115,75,.35)';
         ctx.lineWidth = 1;
         for (let k = 0; k < 8; k++) {
           const ang = k * Math.PI / 4;
-          ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * 12, y + Math.sin(ang) * 12);
-          ctx.lineTo(x + Math.cos(ang) * 30, y + Math.sin(ang) * 30); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16);
+          ctx.lineTo(x + Math.cos(ang) * 41, y + Math.sin(ang) * 41); ctx.stroke();
         }
         ctx.restore();
       } else if (R.isHQ(r, c, 'r') || R.isHQ(r, c, 'b')) {
@@ -537,11 +548,11 @@
         ctx.save();
         ctx.fillStyle = dark ? '#4a3628' : '#deb887';
         ctx.strokeStyle = dark ? '#c98a5b' : '#8c5a34'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(x - 34, y - 34, 68, 68, 8); ctx.fill(); ctx.stroke();
-        ctx.strokeRect(x - 29, y - 29, 58, 58);
+        ctx.beginPath(); ctx.roundRect(x - 44, y - 44, 88, 88, 10); ctx.fill(); ctx.stroke();
+        ctx.strokeRect(x - 38, y - 38, 76, 76);
         ctx.fillStyle = dark ? '#e8c8a8' : '#7a4f2c';
-        ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('大本营', x, y + 24);
+        ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('大本营', x, y + 32);
         ctx.restore();
       } else {
         // 普通兵站：圆角矩形，上/下半场按真实配色交替
@@ -551,18 +562,18 @@
           ? (isTop ? '#4a3a2d' : '#5a4230')
           : (isTop ? '#deb887' : '#c56a32');
         ctx.strokeStyle = dark ? '#8a6a4a' : '#8c5a34'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.roundRect(x - 28, y - 28, 56, 56, 9); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(x - 38, y - 38, 76, 76, 12); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
 
     // 布阵区绿底高亮
-    const setupSide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
+    const setupSide = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
     if (state.phase === 'setup') {
       ctx.save();
       ctx.strokeStyle = 'rgba(18,134,101,.85)'; ctx.lineWidth = 2.5;
       for (const i of R.setupCells(setupSide)) {
-        ctx.strokeRect(px(i % 5) - 34, py(Math.floor(i / 5)) - 34, 68, 68);
+        ctx.strokeRect(px(i % 5) - 46, py(Math.floor(i / 5)) - 46, 92, 92);
       }
       ctx.restore();
     }
@@ -571,24 +582,24 @@
     if (state.lastMove && state.phase !== 'setup') {
       ctx.save();
       ctx.strokeStyle = 'rgba(232,93,19,.85)'; ctx.lineWidth = 3;
-      ctx.strokeRect(px(state.lastMove.from % 5) - 36, py(Math.floor(state.lastMove.from / 5)) - 36, 72, 72);
+      ctx.strokeRect(px(state.lastMove.from % 5) - 48, py(Math.floor(state.lastMove.from / 5)) - 48, 96, 96);
       if (state.lastMove.to !== state.lastMove.from)
-        ctx.strokeRect(px(state.lastMove.to % 5) - 36, py(Math.floor(state.lastMove.to / 5)) - 36, 72, 72);
+        ctx.strokeRect(px(state.lastMove.to % 5) - 48, py(Math.floor(state.lastMove.to / 5)) - 48, 96, 96);
       ctx.restore();
     }
     if (state.selected != null) {
       ctx.save();
       ctx.strokeStyle = '#e85d13'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(px(state.selected % 5), py(Math.floor(state.selected / 5)), 38, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(state.selected % 5), py(Math.floor(state.selected / 5)), 51, 0, Math.PI * 2); ctx.stroke();
       for (const to of state.legalTargets) {
         ctx.fillStyle = state.board[to] ? 'rgba(207,63,50,.7)' : 'rgba(18,134,101,.7)';
-        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? 37 : 9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? 49 : 12, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
     if (state.hint != null) {
       ctx.save(); ctx.strokeStyle = '#128665'; ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.arc(px(state.hint % 5), py(Math.floor(state.hint / 5)), 39, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(state.hint % 5), py(Math.floor(state.hint / 5)), 52, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
@@ -606,7 +617,7 @@
     const red = piece.side === 'r';
     ctx.save();
     ctx.shadowColor = 'rgba(40,25,10,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
-    const g = ctx.createRadialGradient(x - 8, y - 9, 4, x, y, PIECE_R);
+    const g = ctx.createRadialGradient(x - 10, y - 12, 5, x, y, PIECE_R);
     if (!showReal) { g.addColorStop(0, '#7a6b5a'); g.addColorStop(1, '#483c30'); }
     else if (red) { g.addColorStop(0, '#f0654a'); g.addColorStop(1, '#bd3220'); }
     else { g.addColorStop(0, '#55524d'); g.addColorStop(1, '#22201d'); }
@@ -615,10 +626,10 @@
     ctx.shadowColor = 'transparent';
     ctx.strokeStyle = !showReal ? '#3a3026' : (red ? '#8f2214' : '#111');
     ctx.lineWidth = 2; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, PIECE_R - 4, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(x, y, PIECE_R - 5, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = showReal ? 'bold 21px "Microsoft YaHei", sans-serif' : 'bold 22px serif';
+    ctx.font = showReal ? 'bold 28px "Microsoft YaHei", sans-serif' : 'bold 30px serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(showReal ? piece.label : '★', x, y + 1);
     ctx.restore();
@@ -641,7 +652,7 @@
     let text = state.phase === 'setup' ? '红方布阵' :
       state.phase === 'replay' ? '复盘浏览' :
       (state.result ? '对局结束' : `${sideName(state.side)}行动`);
-    if (state.settings.mode === 'pve' && (state.phase === 'playing' || state.phase === 'flip') && !state.result) {
+    if (state.settings.playMode === 'pve' && (state.phase === 'playing' || state.phase === 'flip') && !state.result) {
       text += state.side === state.settings.humanColor ? '（你）' : '（AI）';
     }
     $('turnText').textContent = text;
@@ -650,17 +661,19 @@
 
     const active = (state.phase === 'playing' || state.phase === 'flip') && !state.result;
     $('undoBtn').disabled = !active || state.aiThinking;
-    $('hintBtn').disabled = !active || state.aiThinking || state.settings.mode !== 'pve';
+    $('hintBtn').disabled = !active || state.aiThinking || state.settings.playMode !== 'pve';
     $('resignBtn').disabled = !active;
     $('saveRecordBtn').disabled = state.moves.length === 0;
     $('replayBar').hidden = state.phase !== 'replay';
     if (state.phase === 'replay') $('replayPos').textContent = `${state.replayIndex} / ${state.moves.length}`;
     $('modeSelect').value = state.settings.mode;
+    $('playModeSelect').value = state.settings.playMode;
     $('difficultySelect').value = state.settings.difficulty;
     $('colorSelect').value = state.settings.color;
     $('clockSelect').value = String(state.settings.clock);
-    $('difficultyField').hidden = state.settings.mode !== 'pve';
-    $('colorField').hidden = state.settings.mode !== 'pve';
+    $('difficultyField').hidden = state.settings.playMode !== 'pve';
+    $('colorField').hidden = state.settings.playMode !== 'pve';
+    $('colorField').hidden = state.settings.playMode !== 'pve';
   }
 
   function renderStats() {
@@ -706,7 +719,7 @@
     const idx = p.idx;
 
     if (state.phase === 'setup') {
-      const setupSide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
+      const setupSide = state.settings.playMode === 'pve' ? state.settings.humanColor : 'r';
       const allowed = R.setupCells(setupSide);
       if (!allowed.includes(idx)) { toast('只能在己方布阵区放置棋子'); return; }
       const existing = state.board[idx];
@@ -732,7 +745,7 @@
 
     if (state.phase !== 'playing' && state.phase !== 'flip') return;
     if (state.aiThinking) { toast('AI 正在思考'); return; }
-    if (state.settings.mode === 'pve' && state.side !== state.settings.humanColor) return;
+    if (state.settings.playMode === 'pve' && state.side !== state.settings.humanColor) return;
 
     const piece = state.board[idx];
     // 翻棋阶段：点击未翻开棋子可翻开（每回合只能翻或走一次）
@@ -786,7 +799,7 @@
     if (!state.moves.length || state.result) return;
     resetWorker();
     let steps = 1;
-    if (state.settings.mode === 'pve' && state.moves.length >= 2) steps = 2;
+    if (state.settings.playMode === 'pve' && state.moves.length >= 2) steps = 2;
     steps = Math.min(steps, state.moves.length);
     const kept = state.moves.slice(0, state.moves.length - steps);
     state.board = kept.length ? cloneBoard(kept[kept.length - 1].after) : R.createBoard();
@@ -816,7 +829,7 @@
 
   $('resignBtn').addEventListener('click', () => {
     if (state.result) return;
-    const loser = state.settings.mode === 'pve' ? state.settings.humanColor : state.side;
+    const loser = state.settings.playMode === 'pve' ? state.settings.humanColor : state.side;
     finishGame({ winner: opponent(loser), reason: 'resign' });
   });
 
@@ -835,6 +848,7 @@
     });
   }
   settingsChange('modeSelect', 'mode', '已切换玩法模式');
+  settingsChange('playModeSelect', 'playMode', '已切换对局模式');
   settingsChange('difficultySelect', 'difficulty', '已切换 AI 难度');
   settingsChange('colorSelect', 'color', '已切换阵营');
   settingsChange('clockSelect', 'clock', '已切换计时设置');
@@ -890,7 +904,8 @@
 
   // ---------- 启动 ----------
   function init() {
-    state.settings = Object.assign({}, S.loadSettings(), state.settings);
+    state.settings = Object.assign({ mode: 'setup', playMode: 'pve', difficulty: 'normal', color: 'r', clock: 'off' }, S.loadSettings(), state.settings);
+    state.settings.humanColor = state.settings.humanColor || state.settings.color || 'r';
     state.settings.theme = S.getTheme() || state.settings.theme || 'light';
     state.settings.muted = S.getMuted();
     applyTheme(); applyMute();
