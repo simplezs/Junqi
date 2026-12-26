@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d1c1a" />
+  <title>🚩 军棋 · Junqi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-icon">🚩</span>
+      <div class="brand-copy">
+        <h1>军棋</h1>
+        <p class="subtitle">Junqi · 5×12 标准陆战棋 · 布阵暗战 / 翻棋 · 自动裁判</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="icon-btn" href="../hub/" title="返回作品主页" aria-label="返回作品主页">🏠</a>
+      <button id="themeToggle" class="icon-btn" type="button" title="切换主题" aria-label="切换主题">🌙</button>
+      <button id="muteToggle" class="icon-btn" type="button" title="静音开关" aria-label="静音开关">🔊</button>
+    </div>
+  </header>
+
+  <div class="page">
+    <div class="layout">
+      <main class="board-panel">
+        <div class="status-bar">
+          <div class="turn-info">
+            <span id="turnStone" class="stone-dot red"></span>
+            <span id="turnText">红方布阵</span>
+            <span id="thinkingBadge" class="thinking" hidden><span class="spinner"></span> AI 思考中…</span>
+          </div>
+          <div id="stepInfo" class="step-info">布阵阶段</div>
+        </div>
+
+        <div class="clock-row">
+          <div id="clockBlack" class="clock black-clock">
+            <span class="clock-label">⚫ 黑方</span>
+            <span id="clockBlackTime" class="clock-time">--:--</span>
+          </div>
+          <div id="clockRed" class="clock red-clock">
+            <span class="clock-label">🔴 红方</span>
+            <span id="clockRedTime" class="clock-time">--:--</span>
+          </div>
+        </div>
+
+        <!-- 布阵工具栏 -->
+        <div id="setupBar" class="setup-bar">
+          <div class="setup-pieces" id="setupPieces"></div>
+          <div class="setup-actions">
+            <select id="presetSelect" class="select" aria-label="预设阵型">
+              <option value="">预设阵型…</option>
+              <option value="balanced">均衡</option>
+              <option value="attack">进攻</option>
+              <option value="defense">防守</option>
+            </select>
+            <button id="randomSetupBtn" class="btn btn-sm" type="button">🎲 随机布阵</button>
+            <button id="startBattleBtn" class="btn btn-primary btn-sm" type="button" disabled>⚔ 开战</button>
+          </div>
+        </div>
+
+        <div id="boardWrap" class="board-wrap">
+          <canvas id="boardCanvas" width="420" height="900" aria-label="军棋棋盘"></canvas>
+          <div id="resultOverlay" class="result-overlay" hidden>
+            <div class="result-card">
+              <div id="resultIcon" class="result-icon">🎉</div>
+              <h2 id="resultTitle">对局结束</h2>
+              <p id="resultDesc"></p>
+              <div class="result-actions">
+                <button id="resultNewBtn" class="btn btn-primary" type="button">再来一局</button>
+                <button id="resultReplayBtn" class="btn" type="button">复盘本局</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="replay-bar" id="replayBar" hidden>
+          <button id="replayFirst" class="btn btn-sm" type="button" title="首手">⏮</button>
+          <button id="replayPrev" class="btn btn-sm" type="button" title="上一手">◀</button>
+          <span id="replayPos" class="replay-pos">0 / 0</span>
+          <button id="replayNext" class="btn btn-sm" type="button" title="下一手">▶</button>
+          <button id="replayLast" class="btn btn-sm" type="button" title="末手">⏭</button>
+          <button id="replayExit" class="btn btn-sm btn-primary" type="button">退出复盘</button>
+        </div>
+
+        <div class="quick-actions">
+          <button id="newGameBtn" class="btn btn-primary" type="button">🔄 新开一局</button>
+          <button id="undoBtn" class="btn" type="button" disabled>↩ 悔棋</button>
+          <button id="hintBtn" class="btn" type="button" disabled>💡 提示</button>
+          <button id="resignBtn" class="btn" type="button" disabled>🏳 认输</button>
+        </div>
+      </main>
+
+      <aside class="side-panel">
+        <section class="panel-card">
+          <h2>对局设置</h2>
+          <label class="field">玩法模式
+            <select id="modeSelect" class="select">
+              <option value="setup">布阵暗战</option>
+              <option value="flip">翻棋</option>
+            </select>
+          </label>
+          <label class="field" id="difficultyField">AI 难度
+            <select id="difficultySelect" class="select">
+              <option value="easy">入门</option>
+              <option value="normal" selected>普通</option>
+              <option value="hard">困难</option>
+              <option value="master">大师</option>
+            </select>
+          </label>
+          <label class="field" id="colorField">我的阵营
+            <select id="colorSelect" class="select">
+              <option value="r">红方（先手）</option>
+              <option value="b">黑方（后手）</option>
+              <option value="rotate">每局轮换</option>
+            </select>
+          </label>
+          <label class="field">计时设置
+            <select id="clockSelect" class="select">
+              <option value="off">不限时</option>
+              <option value="300000">快棋 5 分钟</option>
+              <option value="900000">慢棋 15 分钟</option>
+            </select>
+          </label>
+          <p class="hint">修改模式/阵营将开始新局</p>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2>战斗日志</h2>
+            <button id="saveRecordBtn" class="btn btn-sm" type="button" disabled>💾 保存</button>
+          </div>
+          <div id="battleLog" class="battle-log"><p class="hint">等待开战…</p></div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2>战绩统计</h2>
+            <button id="resetStatsBtn" class="btn btn-sm" type="button">重置</button>
+          </div>
+          <div id="statsBox" class="stats-box"></div>
+        </section>
+
+        <section class="panel-card">
+          <div class="panel-head"><h2>本地棋谱</h2></div>
+          <div id="recordList" class="record-list"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close="true"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h2 id="modalTitle">提示</h2>
+        <button id="modalClose" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div class="modal-foot">
+        <button id="modalCancel" class="btn" type="button">取消</button>
+        <button id="modalOk" class="btn btn-primary" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="resumeBanner" class="resume-banner" hidden>
+    <span>发现未完成的对局，是否继续？</span>
+    <button id="resumeYes" class="btn btn-sm btn-primary" type="button">继续对局</button>
+    <button id="resumeNo" class="btn btn-sm" type="button">放弃</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="rules.js"></script>
+  <script src="ai-core.js"></script>
+  <script src="storage.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
