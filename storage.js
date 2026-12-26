@@ -17,12 +17,14 @@
 
   var DEFAULT_SETTINGS = {
     mode: 'setup',
+    playMode: 'pve',
     difficulty: 'normal',
     color: 'r',
     clock: 'off'
   };
   var ALLOWED_SETTINGS = {
     mode: ['setup', 'flip'],
+    playMode: ['pve', 'pvp'],
     difficulty: DIFFICULTIES,
     color: ['r', 'b', 'rotate'],
     clock: ['off', '300000', '900000']
