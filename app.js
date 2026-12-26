@@ -10,10 +10,10 @@
   const S = window.JunqiStorage;
   const A = window.JunqiAudio;
 
-  const W = 420, H = 900;
-  const OX = 40, OY = 45;
-  const GAP = 85;
-  const PIECE_R = 32;
+  const W = 500, H = 1140;
+  const OX = 64, OY = 64;
+  const GAP = 92;
+  const PIECE_R = 34;
   const DUR = { easy: 100, normal: 250, hard: 600, master: 1200 };
   const DIFF_NAME = { easy: '入门', normal: '普通', hard: '困难', master: '大师' };
   const SETUP_ORDER = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1, -2];
@@ -449,72 +449,120 @@
     $('clockBlack').classList.toggle('low', state.clock.enabled && state.clock.remain.b < 30000);
   }
 
-  // ---------- Canvas 绘制 ----------
+  // ---------- Canvas 绘制（按真实陆战棋棋盘还原） ----------
   function px(c) { return OX + c * GAP; }
   function py(r) { return OY + r * GAP; }
 
   function draw() {
     const dark = state.settings.theme === 'dark';
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    if (dark) { bg.addColorStop(0, '#2a2622'); bg.addColorStop(1, '#1d1b19'); }
-    else { bg.addColorStop(0, '#f2ecdf'); bg.addColorStop(1, '#e5dccb'); }
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
-    // 铁路（粗双线）
-    const railLines = [];
-    for (let r = 0; r < 12; r++) railLines.push([[r, 0], [r, 4]]); // 外纵线用横连表示？下面按实际段绘制
-    ctx.save();
-    ctx.lineCap = 'round';
-    const drawRail = (r1, c1, r2, c2) => {
-      ctx.strokeStyle = dark ? 'rgba(232,93,19,.65)' : 'rgba(120,80,40,.72)';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
-      ctx.strokeStyle = bg; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
-    };
-    drawRail(0, 0, 11, 0); drawRail(0, 4, 11, 4);
-    for (const r of [0, 1, 5, 6, 10, 11]) drawRail(r, 0, r, 4);
-    drawRail(1, 2, 10, 2);
-    // 公路（细线）
-    ctx.strokeStyle = dark ? 'rgba(180,170,155,.45)' : 'rgba(110,90,65,.5)';
+    // 米白宣纸底（真实棋盘色 #f5f0e2）
+    const ground = dark ? '#26221e' : '#f5f0e2';
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, W, H);
+
+    // 外框：双线深棕边
+    ctx.strokeStyle = dark ? '#8a6a4a' : '#695238';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(16, 16, W - 32, H - 32);
     ctx.lineWidth = 1;
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+
+    // 铁路双线（真实棋盘：外纵线 + 横线 + 中线短段）
+    const railDark = dark ? '#c98a5b' : '#8c5a34';
+    const railFill = dark ? '#26221e' : '#f5f0e2';
+    function railLine(r1, c1, r2, c2) {
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = railDark; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
+      ctx.strokeStyle = railFill; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
+    }
+    railLine(0, 0, 11, 0); railLine(0, 4, 11, 4);
+    for (const r of [1, 5, 6, 10]) railLine(r, 0, r, 4);
+    railLine(1, 2, 2, 2); railLine(9, 2, 10, 2);
+
+    // 公路细线（所有相邻正交格）
+    ctx.strokeStyle = dark ? 'rgba(190,160,130,.55)' : 'rgba(105,82,56,.55)';
+    ctx.lineWidth = 1.4;
     for (let r = 0; r < 12; r++) for (let c = 0; c < 4; c++) {
       ctx.beginPath(); ctx.moveTo(px(c), py(r)); ctx.lineTo(px(c + 1), py(r)); ctx.stroke();
     }
     for (let r = 0; r < 11; r++) for (let c = 0; c < 5; c++) {
       ctx.beginPath(); ctx.moveTo(px(c), py(r)); ctx.lineTo(px(c), py(r + 1)); ctx.stroke();
     }
-    // 行营斜线
-    for (const [r1, c1, r2, c2] of [[1,2,2,1],[1,2,2,3],[9,1,10,2],[9,3,10,2]]) {
-      ctx.beginPath(); ctx.moveTo(px(c1), py(r1)); ctx.lineTo(px(c2), py(r2)); ctx.stroke();
+    // 行营斜线（梅花五点之间的 X 通道）
+    for (const [a, b] of R.CAMP_DIAGONAL_PAIRS) {
+      ctx.beginPath();
+      ctx.moveTo(px(a % 5), py(Math.floor(a / 5)));
+      ctx.lineTo(px(b % 5), py(Math.floor(b / 5)));
+      ctx.stroke();
     }
-    ctx.restore();
 
-    // 行营标记
+    // 前线分隔带 + "前 线" 大字
+    const midY = (py(5) + py(6)) / 2;
+    ctx.fillStyle = ground;
+    ctx.fillRect(26, midY - 24, W - 52, 48);
+    ctx.strokeStyle = dark ? 'rgba(190,160,130,.4)' : 'rgba(105,82,56,.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(30, midY - 24); ctx.lineTo(W - 30, midY - 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(30, midY + 24); ctx.lineTo(W - 30, midY + 24); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = dark ? '#bfa588' : '#7a5f41';
+    ctx.font = 'bold 20px "KaiTi", "STKaiti", serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('前    线', W / 2, midY);
+
+    // 兵站圆角格（陶土橙棕 / 沙棕交替，按真实棋盘）
     for (let r = 0; r < 12; r++) for (let c = 0; c < 5; c++) {
+      const x = px(c), y = py(r);
       if (R.isInCamp(r, c)) {
-        ctx.fillStyle = dark ? 'rgba(232,93,19,.18)' : 'rgba(232,93,19,.10)';
-        ctx.beginPath(); ctx.arc(px(c), py(r), 24, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = dark ? 'rgba(232,93,19,.5)' : 'rgba(180,90,30,.45)';
-        ctx.lineWidth = 1; ctx.stroke();
-      }
-      if (R.isHQ(r, c, 'r') || R.isHQ(r, c, 'b')) {
+        // 行营：浅米色圆形 + 放射纹
         ctx.save();
-        ctx.strokeStyle = dark ? 'rgba(232,93,19,.6)' : 'rgba(180,90,30,.55)';
-        ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
-        ctx.strokeRect(px(c) - 30, py(r) - 30, 60, 60);
+        ctx.beginPath(); ctx.arc(x, y, 33, 0, Math.PI * 2);
+        ctx.fillStyle = dark ? '#3b342c' : '#f0e4cf'; ctx.fill();
+        ctx.strokeStyle = dark ? '#a87c55' : '#a88255'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = dark ? 'rgba(180,130,85,.4)' : 'rgba(150,115,75,.35)';
+        ctx.lineWidth = 1;
+        for (let k = 0; k < 8; k++) {
+          const ang = k * Math.PI / 4;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * 12, y + Math.sin(ang) * 12);
+          ctx.lineTo(x + Math.cos(ang) * 30, y + Math.sin(ang) * 30); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (R.isHQ(r, c, 'r') || R.isHQ(r, c, 'b')) {
+        // 大本营：双框 + 小字
+        ctx.save();
+        ctx.fillStyle = dark ? '#4a3628' : '#deb887';
+        ctx.strokeStyle = dark ? '#c98a5b' : '#8c5a34'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - 34, y - 34, 68, 68, 8); ctx.fill(); ctx.stroke();
+        ctx.strokeRect(x - 29, y - 29, 58, 58);
+        ctx.fillStyle = dark ? '#e8c8a8' : '#7a4f2c';
+        ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('大本营', x, y + 24);
+        ctx.restore();
+      } else {
+        // 普通兵站：圆角矩形，上/下半场按真实配色交替
+        const isTop = r < 6;
+        ctx.save();
+        ctx.fillStyle = dark
+          ? (isTop ? '#4a3a2d' : '#5a4230')
+          : (isTop ? '#deb887' : '#c56a32');
+        ctx.strokeStyle = dark ? '#8a6a4a' : '#8c5a34'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(x - 28, y - 28, 56, 56, 9); ctx.fill(); ctx.stroke();
         ctx.restore();
       }
     }
 
-    // 布阵区高亮
+    // 布阵区绿底高亮
     const setupSide = state.settings.mode === 'pve' ? state.settings.humanColor : 'r';
     if (state.phase === 'setup') {
       ctx.save();
-      ctx.fillStyle = 'rgba(34,197,94,.08)';
-      for (const idx of R.setupCells(setupSide)) {
-        ctx.fillRect(px(idx % 5) - 32, py(Math.floor(idx / 5)) - 32, 64, 64);
+      ctx.strokeStyle = 'rgba(18,134,101,.85)'; ctx.lineWidth = 2.5;
+      for (const i of R.setupCells(setupSide)) {
+        ctx.strokeRect(px(i % 5) - 34, py(Math.floor(i / 5)) - 34, 68, 68);
       }
       ctx.restore();
     }
@@ -522,57 +570,55 @@
     // 上一手 / 选中 / 合法落点
     if (state.lastMove && state.phase !== 'setup') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(232,93,19,.7)'; ctx.lineWidth = 2;
-      ctx.strokeRect(px(state.lastMove.from % 5) - 28, py(Math.floor(state.lastMove.from / 5)) - 28, 56, 56);
+      ctx.strokeStyle = 'rgba(232,93,19,.85)'; ctx.lineWidth = 3;
+      ctx.strokeRect(px(state.lastMove.from % 5) - 36, py(Math.floor(state.lastMove.from / 5)) - 36, 72, 72);
       if (state.lastMove.to !== state.lastMove.from)
-        ctx.strokeRect(px(state.lastMove.to % 5) - 28, py(Math.floor(state.lastMove.to / 5)) - 28, 56, 56);
+        ctx.strokeRect(px(state.lastMove.to % 5) - 36, py(Math.floor(state.lastMove.to / 5)) - 36, 72, 72);
       ctx.restore();
     }
     if (state.selected != null) {
       ctx.save();
-      ctx.strokeStyle = '#e85d13'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(px(state.selected % 5), py(Math.floor(state.selected / 5)), PIECE_R + 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#e85d13'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(px(state.selected % 5), py(Math.floor(state.selected / 5)), 38, 0, Math.PI * 2); ctx.stroke();
       for (const to of state.legalTargets) {
-        ctx.fillStyle = state.board[to] ? 'rgba(207,63,50,.65)' : 'rgba(18,134,101,.55)';
-        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? PIECE_R + 2 : 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = state.board[to] ? 'rgba(207,63,50,.7)' : 'rgba(18,134,101,.7)';
+        ctx.beginPath(); ctx.arc(px(to % 5), py(Math.floor(to / 5)), state.board[to] ? 37 : 9, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
     if (state.hint != null) {
-      ctx.save(); ctx.strokeStyle = '#128665'; ctx.lineWidth = 3; ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.arc(px(state.hint % 5), py(Math.floor(state.hint / 5)), PIECE_R + 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.save(); ctx.strokeStyle = '#128665'; ctx.lineWidth = 3.5; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.arc(px(state.hint % 5), py(Math.floor(state.hint / 5)), 39, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
-    // 棋子
+    // 棋子（真实红黑实体牌面 + 白字）
     const display = state.phase === 'replay' ? replayBoard() : state.board;
     for (let i = 0; i < 60; i++) {
       const p = display[i];
       if (!p) continue;
-      const r = Math.floor(i / 5), c = i % 5;
-      const showReal = state.isRevealed(i, p.side) || (p.flipped === true);
-      drawPiece(px(c), py(r), p, showReal);
+      const showReal = state.isRevealed(i, p.side) || p.flipped === true;
+      drawPiece(px(i % 5), py(Math.floor(i / 5)), p, showReal);
     }
   }
 
   function drawPiece(x, y, piece, showReal) {
     const red = piece.side === 'r';
     ctx.save();
-    ctx.shadowColor = 'rgba(40,25,10,.32)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2;
-    const g = ctx.createRadialGradient(x - 7, y - 8, 3, x, y, PIECE_R);
-    if (!showReal) { g.addColorStop(0, '#6b6560'); g.addColorStop(1, '#3f3b37'); }
-    else if (red) { g.addColorStop(0, '#fff5e4'); g.addColorStop(1, '#e6b98a'); }
-    else { g.addColorStop(0, '#f2efe6'); g.addColorStop(1, '#cfc7b4'); }
+    ctx.shadowColor = 'rgba(40,25,10,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+    const g = ctx.createRadialGradient(x - 8, y - 9, 4, x, y, PIECE_R);
+    if (!showReal) { g.addColorStop(0, '#7a6b5a'); g.addColorStop(1, '#483c30'); }
+    else if (red) { g.addColorStop(0, '#f0654a'); g.addColorStop(1, '#bd3220'); }
+    else { g.addColorStop(0, '#55524d'); g.addColorStop(1, '#22201d'); }
     ctx.beginPath(); ctx.arc(x, y, PIECE_R, 0, Math.PI * 2);
     ctx.fillStyle = g; ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = !showReal ? '#2a2724' : (red ? '#b4531b' : '#5c5343');
-    ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = !showReal ? '#3a3026' : (red ? '#8f2214' : '#111');
+    ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(x, y, PIECE_R - 4, 0, Math.PI * 2);
-    ctx.strokeStyle = !showReal ? 'rgba(255,255,255,.2)' : (red ? 'rgba(180,83,27,.45)' : 'rgba(92,83,67,.45)');
-    ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = !showReal ? '#d8d2c8' : (red ? '#b8321a' : '#25221c');
-    ctx.font = showReal ? 'bold 20px "Microsoft YaHei", sans-serif' : 'bold 18px serif';
+    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = showReal ? 'bold 21px "Microsoft YaHei", sans-serif' : 'bold 22px serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(showReal ? piece.label : '★', x, y + 1);
     ctx.restore();
