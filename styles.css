@@ -41,8 +41,8 @@ body {
 }
 .icon-btn:hover { background: #39332e; border-color: rgba(255,255,255,.18); }
 
-.page { max-width: 1240px; margin: 0 auto; padding: 20px clamp(14px, 3vw, 32px) 48px; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.page { max-width: 1520px; margin: 0 auto; padding: 16px clamp(10px, 2vw, 24px) 32px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 
 /* 卡片 */
 .board-panel, .panel-card {
@@ -51,7 +51,7 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
-.board-panel { padding: 16px; }
+.board-panel { padding: 12px; }
 
 /* 状态条 */
 .status-bar {
@@ -127,7 +127,7 @@ body {
 .btn-sm { padding: 5px 9px; font-size: 11px; }
 
 /* 侧栏 */
-.side-panel { display: flex; flex-direction: column; gap: 14px; }
+.side-panel { display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 90px); overflow-y: auto; position: sticky; top: 76px; }
 .panel-card { padding: 16px; }
 .panel-card h2 {
   font-size: 12px; font-weight: 700; letter-spacing: .02em;
@@ -190,9 +190,9 @@ body {
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-@media (max-width: 860px) {
+@media (max-width: 960px) {
   .layout { grid-template-columns: 1fr; }
-  .side-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .side-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 520px) {
   .header { height: 54px; padding: 0 12px; }
@@ -447,7 +447,7 @@ tr:hover td { background: #fff9f3; }
 .setup-piece .cnt { font-family: var(--mono); font-size: 10px; }
 .setup-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .setup-actions .select { width: auto; min-width: 120px; }
-.board-wrap { max-width: 680px; }
+.board-wrap { max-width: 720px; }
 .battle-log { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
 .log-item { padding: 6px 8px; background: var(--surface-2); border: 1px solid var(--border2); border-radius: 4px; line-height: 1.5; color: var(--ink-soft); }
 .log-item b { color: var(--ink); }
