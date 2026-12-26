@@ -447,7 +447,7 @@ tr:hover td { background: #fff9f3; }
 .setup-piece .cnt { font-family: var(--mono); font-size: 10px; }
 .setup-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .setup-actions .select { width: auto; min-width: 120px; }
-.board-wrap { max-width: 420px; }
+.board-wrap { max-width: 500px; }
 .battle-log { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
 .log-item { padding: 6px 8px; background: var(--surface-2); border: 1px solid var(--border2); border-radius: 4px; line-height: 1.5; color: var(--ink-soft); }
 .log-item b { color: var(--ink); }
