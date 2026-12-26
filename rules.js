@@ -9,8 +9,9 @@
  *   黑方后两排 r=0..1；黑方布阵区 r=2..4；前线 r=5..6；
  *   红方布阵区 r=7..9；红方后两排 r=10..11。
  *   大本营：黑 {(0,1),(0,3)}，红 {(11,1),(11,3)}。
- *   行营（安全区）：黑 {(1,0),(1,2),(1,4),(2,1),(2,3)}，
- *                   红 {(10,0),(10,2),(10,4),(9,1),(9,3)}。
+ *   行营（安全区，梅花五点，按真实陆战棋棋盘）：
+ *       黑 {(2,1),(2,3),(3,2),(4,1),(4,3)}，
+ *       红 {(9,1),(9,3),(8,2),(7,1),(7,3)}（180° 对称）。
  *   铁路：c=0、c=4 全部行；r=1、r=5、r=6、r=10 全部列；c=2 的 r=1..2 与 r=9..10。
  *   公路：相邻正交一格。行营斜走：仅相邻行营之间（见 CAMP_DIAGONAL_PAIRS）。
  */
@@ -53,8 +54,8 @@
   };
 
   var CAMP_COORDS = {
-    b: [[1, 0], [1, 2], [1, 4], [2, 1], [2, 3]],
-    r: [[10, 0], [10, 2], [10, 4], [9, 1], [9, 3]]
+    b: [[2, 1], [2, 3], [3, 2], [4, 1], [4, 3]],
+    r: [[9, 1], [9, 3], [8, 2], [7, 1], [7, 3]]
   };
 
   var CAMP_SET = Object.create(null);
@@ -62,12 +63,12 @@
     CAMP_COORDS[side].forEach(function (rc) { CAMP_SET[idx(rc[0], rc[1])] = true; });
   });
 
-  // 相邻行营斜向通道（180° 对称的 8 对）。
+  // 相邻行营斜向通道（梅花五点之间的 8 对，180° 对称）。
   var CAMP_DIAGONAL_PAIRS = [
-    [idx(1, 0), idx(2, 1)], [idx(1, 2), idx(2, 1)],
-    [idx(1, 2), idx(2, 3)], [idx(1, 4), idx(2, 3)],
-    [idx(10, 0), idx(9, 1)], [idx(10, 2), idx(9, 1)],
-    [idx(10, 2), idx(9, 3)], [idx(10, 4), idx(9, 3)]
+    [idx(2, 1), idx(3, 2)], [idx(2, 3), idx(3, 2)],
+    [idx(3, 2), idx(4, 1)], [idx(3, 2), idx(4, 3)],
+    [idx(9, 1), idx(8, 2)], [idx(9, 3), idx(8, 2)],
+    [idx(8, 2), idx(7, 1)], [idx(8, 2), idx(7, 3)]
   ];
 
   var CAMP_DIAGONALS = Object.create(null);
@@ -409,13 +410,8 @@
       return { over: true, winner: opponent(resigner), reason: 'resign' };
     }
 
-    var flags = { r: 0, b: 0 };
-    for (var i = 0; i < SIZE; i++) {
-      var p = board[i];
-      if (p && p.rank === -2 && (p.side === 'r' || p.side === 'b')) flags[p.side]++;
-    }
-    if (flags.r === 0 && flags.b > 0) return { over: true, winner: 'b', reason: 'flag' };
-    if (flags.b === 0 && flags.r > 0) return { over: true, winner: 'r', reason: 'flag' };
+    // 仅当本步真正扛走对方军旗（或对方认输）才判旗胜；
+    // 不因棋盘上"找不到军旗"推测胜负，避免布阵/悔棋/翻棋状态下误判 WIN。
     if (lastMove && ((lastMove.captured && lastMove.captured.rank === -2) || lastMove.outcome === 'flag')) {
       return { over: true, winner: other, reason: 'flag' };
     }
